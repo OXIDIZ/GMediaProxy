@@ -11,7 +11,7 @@ class DashboardWarningTest {
     private val yandex = DashboardWarning(WarningSource.YANDEX, 200)
     private val camera = DashboardWarning(WarningSource.CAMERA, 125)
     private val settings = DashboardWarningSettings(
-        maneuversEnabled = true, distanceMeters = 1000, maneuverSeconds = 12,
+        maneuversEnabled = true, distanceMeters = 1000, maneuverSeconds = 15,
         camerasEnabled = true, cameraSeconds = 3
     )
 
@@ -23,10 +23,10 @@ class DashboardWarningTest {
         assertNull(queue.current(true))
 
         queue.update(WarningSource.OHU, ohu, 1000)
-        queue.prune(12999, settings)
+        queue.prune(15999, settings)
         assertEquals(ohu, queue.current(true))
-        assertEquals(13_000L, queue.nextExpiry(settings))
-        queue.prune(13000, settings)
+        assertEquals(16_000L, queue.nextExpiry(settings))
+        queue.prune(16000, settings)
         assertNull(queue.current(true))
     }
 
@@ -71,6 +71,7 @@ class DashboardWarningTest {
         assertEquals(300, NavigationDistance.meters("300\u00a0м — 2-я улица"))
         assertEquals(750, NavigationDistance.meters("In 0.75 km"))
         assertEquals("2-я улица", NavigationDistance.road("300 м — 2-я улица"))
+        assertEquals("2-я улица", NavigationDistance.road("300м—2-я улица"))
         assertNull(NavigationDistance.meters("Маршрут завершён"))
         assertNull(NavigationDistance.meters("70 мин"))
     }

@@ -11,8 +11,8 @@ internal data class DashboardWarningSettings(
     val cameraSeconds: Int = 5,
 ) {
     companion object {
-        val distanceOptions = listOf(50, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000)
-        val timeOptions = (1..30).toList()
+        val distanceOptions = listOf(100, 200, 300, 500, 700, 1000, 1500, 2000)
+        val timeOptions = listOf(3, 5, 7, 10, 15, 20, 30)
 
         fun from(prefs: Preferences) = DashboardWarningSettings(
             maneuversEnabled = prefs[AppSettingKeys.OHU_NAVIGATION_ARTWORK] ?: false,

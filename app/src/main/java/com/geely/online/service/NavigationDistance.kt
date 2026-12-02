@@ -6,7 +6,7 @@ internal object NavigationDistance {
         """(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(км|km|м|m)(?![\p{L}])""",
         RegexOption.IGNORE_CASE
     )
-    private val separator = Regex("""\s+[-–—]\s*|\s*[-–—]\s+""")
+    private val separator = Regex("""^\s*[-–—]\s*""")
 
     fun meters(text: String): Int? {
         val (number, unit) = distance.find(text.replace('\u00a0', ' '))?.destructured ?: return null
@@ -16,7 +16,12 @@ internal object NavigationDistance {
     }
 
     /** 2GIS usually writes "distance — road"; preserve hyphens within a road name. */
-    fun road(text: String): String = separator.split(text, 2).getOrElse(1) { "" }.trim()
+    fun road(text: String): String {
+        val normalized = text.replace('\u00a0', ' ')
+        val match = distance.find(normalized) ?: return ""
+        val suffix = normalized.substring(match.range.last + 1)
+        return separator.find(suffix)?.let { suffix.substring(it.range.last + 1).trim() }.orEmpty()
+    }
 
     fun rounded(meters: Int): Int = if (meters in 10..5000) ((meters + 5) / 10) * 10 else meters
 }
