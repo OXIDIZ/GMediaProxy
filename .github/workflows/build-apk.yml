@@ -1,0 +1,47 @@
+name: Build test APK
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-36.1 build-tools;36.0.0'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests and assemble APK
+        run: bash gradlew :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Verify installable APK
+        run: |
+          apk=$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print)
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
+          mv "$apk" app/build/outputs/apk/debug/GMediaProxy-OHU-Cityray-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GMediaProxy-OHU-Cityray-debug
+          path: app/build/outputs/apk/debug/GMediaProxy-OHU-Cityray-debug.apk
+          if-no-files-found: error
