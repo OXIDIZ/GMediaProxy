@@ -12,6 +12,10 @@
 
 Приёмник использует событие `com.andrerinas.headunitrevived.NAVIGATION_UPDATE` из OHU. Для вывода картинки используется штатный путь GMediaProxy для обложек источника ONLINE.
 
+Готовые APK с постоянной подписью OXIDIZ доступны в [релизах форка](https://github.com/OXIDIZ/GMediaProxy/releases). Android устанавливает обновление поверх сборки с той же подписью. Пакеты с подписью оригинального GMP или с отладочной подписью требуют отдельной установки.
+
+GitHub Actions собирает релизный APK. Секрет репозитория `GMP_SIGNING` позволяет подписать его ключом OXIDIZ. Если секрета нет, APK в артефактах Actions обозначен как `unsigned` и требует подписи перед установкой.
+
 ## Support the project
 
 If this app helps you, you can support further development, maintenance, and new features.

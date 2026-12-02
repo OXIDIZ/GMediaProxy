@@ -1,4 +1,4 @@
-name: Build test APK
+name: Build GMediaProxy APK
 
 on:
   push:
@@ -31,17 +31,29 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Run unit tests and assemble APK
-        run: bash gradlew :app:testDebugUnitTest :app:assembleDebug
+      - name: Run unit tests and assemble release APK
+        run: bash gradlew :app:testDebugUnitTest :app:assembleRelease
 
-      - name: Verify installable APK
+      - name: Prepare release APK
+        id: apk
+        env:
+          GMP_SIGNING: ${{ secrets.GMP_SIGNING }}
         run: |
-          apk=$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print)
-          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
-          mv "$apk" app/build/outputs/apk/debug/GMediaProxy-OHU-Cityray-debug.apk
+          set -euo pipefail
+          mapfile -t apks < <(find app/build/outputs/apk/release -maxdepth 1 -name '*-unsigned.apk' -type f)
+          test "${#apks[@]}" -eq 1
+          name=GMediaProxy-OHU-Cityray
+          mkdir -p dist
+          if [[ -n "$GMP_SIGNING" ]]; then
+            python3 tools/sign_apk.py "${apks[0]}" "dist/$name.apk" "${ANDROID_HOME}/build-tools/36.0.0"
+          else
+            name="$name-unsigned"
+            cp "${apks[0]}" "dist/$name.apk"
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GMediaProxy-OHU-Cityray-debug
-          path: app/build/outputs/apk/debug/GMediaProxy-OHU-Cityray-debug.apk
+          name: ${{ steps.apk.outputs.name }}
+          path: dist/${{ steps.apk.outputs.name }}.apk
           if-no-files-found: error
