@@ -5,8 +5,8 @@ plugins {
     alias(libs.plugins.firebase.crashlytics)
 }
 
-val appVersionCode = 1038
-val appVersionName = "1.2.2"
+val appVersionCode = 1039
+val appVersionName = "1.2.1"
 
 android {
     namespace = "com.geely.online.service"

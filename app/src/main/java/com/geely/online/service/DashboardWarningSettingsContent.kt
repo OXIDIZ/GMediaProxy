@@ -1,27 +1,50 @@
 package com.geely.online.service
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -55,11 +78,13 @@ internal fun DashboardWarningSettingsContent() {
 
     if (settings.maneuversEnabled) {
         WarningValueSetting(row, R.string.dashboard_distance_title, R.string.dashboard_distance_summary,
-            R.string.ohu_nav_distance, settings.distanceMeters, DashboardWarningSettings.distanceOptions) {
+            R.string.dashboard_meter_unit, settings.distanceMeters, DashboardWarningSettings.distanceRange,
+            DashboardWarningSettings.DEFAULT_DISTANCE_METERS) {
             update(AppSettingKeys.NAVIGATION_WARNING_DISTANCE, it)
         }
         WarningValueSetting(row, R.string.dashboard_maneuver_time_title, R.string.dashboard_maneuver_time_summary,
-            R.string.dashboard_seconds, settings.maneuverSeconds, DashboardWarningSettings.timeOptions) {
+            R.string.dashboard_second_unit, settings.maneuverSeconds, DashboardWarningSettings.timeRange,
+            DashboardWarningSettings.DEFAULT_MANEUVER_SECONDS) {
             update(AppSettingKeys.NAVIGATION_WARNING_SECONDS, it)
         }
         RenderSwitcher(
@@ -82,7 +107,8 @@ internal fun DashboardWarningSettingsContent() {
     )
     if (settings.camerasEnabled) {
         WarningValueSetting(row, R.string.dashboard_camera_time_title, R.string.dashboard_camera_time_summary,
-            R.string.dashboard_seconds, settings.cameraSeconds, DashboardWarningSettings.timeOptions) {
+            R.string.dashboard_second_unit, settings.cameraSeconds, DashboardWarningSettings.timeRange,
+            DashboardWarningSettings.DEFAULT_CAMERA_SECONDS) {
             update(AppSettingKeys.CAMERA_WARNING_SECONDS, it)
         }
     }
@@ -93,44 +119,116 @@ private fun WarningValueSetting(
     modifier: Modifier,
     title: Int,
     description: Int,
-    format: Int,
+    unit: Int,
     value: Int,
-    options: List<Int>,
+    range: WarningValueRange,
+    default: Int,
     onChange: (Int) -> Unit
 ) {
-    var open by remember { mutableStateOf(false) }
-    Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(title), style = AppTheme.typography.screenTitle,
-                color = AppTheme.colors.contentPrimary)
-            Text(stringResource(description), style = AppTheme.typography.dialogSubtitle,
-                color = AppTheme.colors.contentPrimary.copy(alpha = .65f))
-        }
-        Button(onClick = { open = true }) { Text(stringResource(format, value)) }
+    val label = stringResource(title)
+    val unitLabel = stringResource(unit)
+    val focusManager = LocalFocusManager.current
+    val accent = AppTheme.colors.contentAccent
+    val textColor = AppTheme.colors.contentPrimary
+    var selected by remember(value) { mutableIntStateOf(value) }
+    var draft by remember(value) { mutableStateOf(value.toString()) }
+    var fieldFocused by remember { mutableStateOf(false) }
+
+    fun setValue(next: Int) {
+        selected = next
+        draft = next.toString()
     }
-    if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text(stringResource(title)) },
-            text = {
-                LazyColumn(Modifier.heightIn(max = 296.dp)) {
-                    items(options) { option ->
-                        TextButton(onClick = {
-                            onChange(option)
-                            open = false
-                        }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(format, option))
-                        }
+
+    fun commitDraft() {
+        setValue(range.enteredValue(draft, selected))
+        if (selected != value) onChange(selected)
+    }
+
+    Column(modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Text(label, style = AppTheme.typography.screenTitle, color = textColor)
+        Text(
+            stringResource(description), style = AppTheme.typography.dialogSubtitle,
+            color = textColor.copy(alpha = .65f)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Slider(
+                value = selected.toFloat(),
+                onValueChange = { position ->
+                    val next = range.sliderValue(position)
+                    if (fieldFocused) {
+                        fieldFocused = false
+                        focusManager.clearFocus()
+                    }
+                    setValue(next)
+                },
+                onValueChangeFinished = { if (selected != value) onChange(selected) },
+                valueRange = range.min.toFloat()..range.max.toFloat(),
+                steps = range.steps,
+                modifier = Modifier.weight(1f).semantics { contentDescription = "$label, $unitLabel" },
+                colors = SliderDefaults.colors(
+                    thumbColor = accent,
+                    activeTrackColor = accent,
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent
+                )
+            )
+            BasicTextField(
+                value = draft,
+                onValueChange = { input ->
+                    if (input.length <= range.max.toString().length && input.all { it in '0'..'9' }) {
+                        draft = input
+                    }
+                },
+                modifier = Modifier
+                    .width(92.dp)
+                    .height(48.dp)
+                    .border(1.dp, if (fieldFocused) accent else AppTheme.colors.sliderPassive, RoundedCornerShape(8.dp))
+                    .onFocusChanged { state ->
+                        val wasFocused = fieldFocused
+                        fieldFocused = state.isFocused
+                        if (wasFocused && !state.isFocused) commitDraft()
+                    }
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyUp &&
+                            (event.key == Key.Enter || event.key == Key.NumPadEnter)
+                        ) {
+                            focusManager.clearFocus()
+                            true
+                        } else false
+                    }
+                    .semantics { contentDescription = "$label, $unitLabel" },
+                singleLine = true,
+                textStyle = AppTheme.typography.screenTitle.copy(color = textColor, textAlign = TextAlign.End),
+                cursorBrush = SolidColor(accent),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                decorationBox = { input ->
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { input() }
+                        Text(unitLabel, style = AppTheme.typography.dialogSubtitle, color = textColor)
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) }
+            )
+            OutlinedIconButton(onClick = {
+                fieldFocused = false
+                focusManager.clearFocus()
+                setValue(default)
+                onChange(default)
+            }) {
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = stringResource(R.string.dashboard_reset_value, label, default, unitLabel),
+                    tint = accent
+                )
             }
-        )
+        }
     }
 }

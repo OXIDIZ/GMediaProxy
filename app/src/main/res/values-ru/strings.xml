@@ -55,7 +55,9 @@
     <string name="dashboard_cameras_summary">Показывает предупреждения о камерах с расстоянием и ограничением скорости.</string>
     <string name="dashboard_camera_time_title">Задержка скрытия предупреждения о камере</string>
     <string name="dashboard_camera_time_summary">Через сколько секунд без обновления скрыть предупреждение.</string>
-    <string name="dashboard_seconds">%1$d с</string>
     <string name="dashboard_maneuver">Следующий манёвр</string>
     <string name="dashboard_camera">Камера</string>
+    <string name="dashboard_meter_unit">м</string>
+    <string name="dashboard_second_unit">с</string>
+    <string name="dashboard_reset_value">Сбросить «%1$s» до %2$d %3$s</string>
 </resources>

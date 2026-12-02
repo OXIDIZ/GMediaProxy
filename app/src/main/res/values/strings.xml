@@ -57,7 +57,9 @@ When the like button action is set to Send intent, the app sends a broadcast you
     <string name="dashboard_cameras_summary">Show camera alerts with distance and the speed limit.</string>
     <string name="dashboard_camera_time_title">Camera warning hide delay</string>
     <string name="dashboard_camera_time_summary">Hide the warning after this many seconds without an update.</string>
-    <string name="dashboard_seconds">%1$d s</string>
     <string name="dashboard_maneuver">Next maneuver</string>
     <string name="dashboard_camera">Camera</string>
+    <string name="dashboard_meter_unit">m</string>
+    <string name="dashboard_second_unit">s</string>
+    <string name="dashboard_reset_value">Reset %1$s to %2$d %3$s</string>
 </resources>

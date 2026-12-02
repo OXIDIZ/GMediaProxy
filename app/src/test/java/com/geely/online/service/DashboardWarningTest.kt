@@ -75,4 +75,28 @@ class DashboardWarningTest {
         assertNull(NavigationDistance.meters("Маршрут завершён"))
         assertNull(NavigationDistance.meters("70 мин"))
     }
+    @Test
+    fun distanceSliderUsesTenMetersAndKeyboardAcceptsTheExactValue() {
+        val distance = DashboardWarningSettings.distanceRange
+        assertEquals(189, distance.steps)
+        assertEquals(510, distance.sliderValue(507f))
+        assertEquals(2000, distance.sliderValue(2100f))
+        assertEquals(735, distance.enteredValue("735", 500))
+        assertEquals(100, distance.enteredValue("9", 500))
+        assertEquals(500, distance.enteredValue("", 500))
+    }
+
+    @Test
+    fun finerSettingsSurviveReloadWithoutLosingExistingPresets() {
+        val settings = DashboardWarningSettings.from(preferencesOf(
+            AppSettingKeys.NAVIGATION_WARNING_DISTANCE to 735,
+            AppSettingKeys.NAVIGATION_WARNING_SECONDS to 12,
+            AppSettingKeys.CAMERA_WARNING_SECONDS to 7
+        ))
+        assertEquals(735, settings.distanceMeters)
+        assertEquals(12, settings.maneuverSeconds)
+        assertEquals(7, settings.cameraSeconds)
+        assertEquals(11, DashboardWarningSettings.timeRange.sliderValue(10.7f))
+    }
+
 }
