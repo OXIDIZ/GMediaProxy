@@ -263,6 +263,11 @@ private fun MainSettingsContent(uiScaleState: Float) {
     val likeModeInt by likeModeFlow.collectAsStateWithLifecycle(
         initialValue = OnlineMusicSettingsProvider.currentLikeMode()
     )
+    val ohuNavigationEnabled by remember(appContext) {
+        appContext.settingsDataStore.data
+            .map { it[AppSettingKeys.OHU_NAVIGATION_ARTWORK] ?: false }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
     var showDisplayAsDialog by remember { mutableStateOf(false) }
     var showLikeModeDialog by remember { mutableStateOf(false) }
     var showBroadcastHint by remember { mutableStateOf(false) }
@@ -310,6 +315,22 @@ private fun MainSettingsContent(uiScaleState: Float) {
         text = stringResource(R.string.service_active),
         style = AppTheme.typography.dialogTitle,
         color = AppTheme.colors.contentAccent
+    )
+
+    Spacer(Modifier.height(12.dp))
+
+    RenderSwitcher(
+        modifier = Modifier.padding(horizontal = 20.dp).clip(RoundedCornerShape(8.dp)),
+        title = stringResource(R.string.ohu_nav_artwork_title),
+        subtitle = stringResource(R.string.ohu_nav_artwork_summary),
+        value = ohuNavigationEnabled,
+        enable = true,
+        groupDivider = false,
+        onChange = { enabled ->
+            scope.launch {
+                appContext.settingsDataStore.edit { it[AppSettingKeys.OHU_NAVIGATION_ARTWORK] = enabled }
+            }
+        }
     )
 
     Spacer(Modifier.height(48.dp))

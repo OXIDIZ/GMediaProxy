@@ -42,4 +42,7 @@
 При действии «Отправить интент» при нажатии лайка отправляется broadcast, который можно поймать в другом приложении:<br>
 <strong>Действие:</strong> com.salat.gmproxy.LIKE — зарегистрируйте BroadcastReceiver (или поймайте в MacroDroid) и обработайте его получение.<br>
 ]]></string>
+    <string name="ohu_nav_artwork_title">Навигация Android Auto на приборке</string>
+    <string name="ohu_nav_artwork_summary">Показывает стрелку и расстояние вместо обложки в пределах 500 м до манёвра. После подсказки обложка трека возвращается.</string>
+    <string name="ohu_nav_distance">%1$d м</string>
 </resources>

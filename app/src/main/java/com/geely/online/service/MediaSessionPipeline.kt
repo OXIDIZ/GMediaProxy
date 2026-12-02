@@ -78,6 +78,13 @@ class MediaSessionPipeline private constructor() {
     private var favoriteNotificationRefreshSerial: Int = 0
     private var lastMurglarTrackKey:String? = null
     private var onlineSourceActive = false
+    private var ohuNavigationEnabled = false
+    private var ohuMediaPublished = false
+    private var lastOhuManeuver: OhuNavigationManeuver? = null
+    private val clearOhuNavigation = Runnable {
+        lastOhuManeuver = null
+        OnlineMusicState.get().setOhuNavigationCover(null)
+    }
 
     private val sourceExitRepauseRunnable = Runnable {
         if (!onlineSourceActive) {
@@ -190,6 +197,8 @@ class MediaSessionPipeline private constructor() {
                 },
                 onOnlineSourceExited = {
                     onlineSourceActive = false
+                    ohuMediaPublished = false
+                    resetOhuNavigation()
                     pauseAppMediaSessionsForSourceExit("source exit")
                     workerHandler?.removeCallbacks(sourceExitRepauseRunnable)
                     workerHandler?.postDelayed(
@@ -214,6 +223,8 @@ class MediaSessionPipeline private constructor() {
     fun releaseSessionsListener() {
         workerHandler?.post {
             AppLogger.log { "Pipeline: releaseSessionsListener begin" }
+            ohuNavigationEnabled = false
+            resetOhuNavigation()
             workerHandler?.removeCallbacks(bootPollRunnable)
             workerHandler?.removeCallbacks(sourceExitRepauseRunnable)
             cancelFavoriteConfirmationPolling()
@@ -278,6 +289,42 @@ class MediaSessionPipeline private constructor() {
     }
 
     fun lastKnownSessionPackage(): String = lastMediaSessionPackage
+
+    internal fun setOhuNavigationEnabled(enabled: Boolean) {
+        workerHandler?.post {
+            ohuNavigationEnabled = enabled
+            if (!enabled) resetOhuNavigation()
+        }
+    }
+
+    internal fun onOhuNavigationUpdate(maneuver: OhuNavigationManeuver?) {
+        val handler = workerHandler ?: return
+        handler.post {
+            val context = appContext ?: return@post
+            if (!ohuNavigationEnabled || maneuver == null || !ohuMediaPublished ||
+                !audioSourceGate.canPublishOnlineMedia()
+            ) {
+                resetOhuNavigation()
+                return@post
+            }
+
+            if (maneuver != lastOhuManeuver) {
+                val cover = OhuNavigationArtwork.save(context, maneuver)
+                OnlineMusicState.get().setOhuNavigationCover(cover)
+                lastOhuManeuver = maneuver.takeIf { cover != null }
+                if (cover != null) {
+                    AppLogger.log { "OHU navigation: published ${maneuver.arrow} at ${maneuver.distanceMeters} m" }
+                }
+            }
+            handler.removeCallbacks(clearOhuNavigation)
+            handler.postDelayed(clearOhuNavigation, OhuNavigationManeuver.TIMEOUT_MS)
+        }
+    }
+
+    private fun resetOhuNavigation() {
+        workerHandler?.removeCallbacks(clearOhuNavigation)
+        clearOhuNavigation.run()
+    }
 
     fun setFavorite(isFavorite: Boolean) {
         val posted = workerHandler?.post {
@@ -696,6 +743,10 @@ class MediaSessionPipeline private constructor() {
 
         val sourcePackageName = controller.packageName
         val isBurstDisplaySession = isBurstSyncPackage(sourcePackageName)
+        if (lastMediaSessionPackage != sourcePackageName) {
+            ohuMediaPublished = false
+            resetOhuNavigation()
+        }
         lastMediaSessionPackage = sourcePackageName
         if (!isBurstDisplaySession) {
             rememberControlController(controller)
@@ -776,6 +827,7 @@ class MediaSessionPipeline private constructor() {
             favoriteStatus?.takeIf { it.known }?.liked,
             forceProgress = isBurstDisplaySession
         )
+        ohuMediaPublished = sourcePackageName == "com.geely.headunitrevived"
         updateProgressTicker(isPlaying || isBurstDisplaySession)
     }
 
@@ -1271,6 +1323,8 @@ class MediaSessionPipeline private constructor() {
     }
 
     private fun sleepMediaPublication() {
+        ohuMediaPublished = false
+        resetOhuNavigation()
         workerHandler?.removeCallbacks(progressRunnable)
         resetMetadataSettle()
     }

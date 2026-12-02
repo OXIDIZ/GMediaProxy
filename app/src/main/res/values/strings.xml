@@ -44,4 +44,7 @@ In MacroDroid: Actions -> Send Intent
 When the like button action is set to Send intent, the app sends a broadcast you can receive in another app:<br>
 <strong>Action:</strong> com.salat.gmproxy.LIKE — register a BroadcastReceiver (or catch it in MacroDroid) and react when it is received.<br>
 ]]></string>
+    <string name="ohu_nav_artwork_title">Android Auto directions on the cluster</string>
+    <string name="ohu_nav_artwork_summary">Show the next turn and distance in the artwork area within 500 m. The track cover returns when the hint ends.</string>
+    <string name="ohu_nav_distance">%1$d m</string>
 </resources>

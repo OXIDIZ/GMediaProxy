@@ -2,6 +2,16 @@
 
 **GMediaProxy** (Git repository `GMediaProxyPub`, application id `com.geely.online.service`) is an Android app for Geely OneOS automotive head units. It acts as a **media proxy**: it captures playback from third-party music apps via **MediaSession**, republishes metadata and controls through Geely's **`IMusicManager` AIDL binder**, and integrates with the car's **Media Center** for audio source switching. The app uses the OEM package name **`com.geely.online.service`** and exposes **`OnlineMusicService`** with action **`com.geely.service.ONLINE_MUSIC`** — the same contract the stock online-music service uses on the head unit.
 
+## Навигация Android Auto на приборке Geely
+
+1. Разрешите GMediaProxy доступ к уведомлениям. Убедитесь, что в источнике **ONLINE** уже видны обложки из [форка OHU для Geely](https://github.com/OXIDIZ/open-headunit).
+2. В GMediaProxy включите **«Навигация Android Auto на приборке»**. Переключатель по умолчанию выключен.
+3. Запустите маршрут через Android Auto. В пределах 500 м до манёвра GMediaProxy показывает стрелку и расстояние вместо обложки. Название трека, его прогресс и кнопки воспроизведения работают через текущую медиасессию OHU.
+
+Обложка возвращается при завершении навигации, при смене источника или спустя 10 секунд без новых данных о ближайшем манёвре. GInputBridge можно оставить для кнопок руля, а AtlasMediaWidget — для обложек радио.
+
+Приёмник использует событие `com.andrerinas.headunitrevived.NAVIGATION_UPDATE` из OHU. Для вывода картинки используется штатный путь GMediaProxy для обложек источника ONLINE.
+
 ## Support the project
 
 If this app helps you, you can support further development, maintenance, and new features.

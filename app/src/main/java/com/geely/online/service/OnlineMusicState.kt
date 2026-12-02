@@ -29,6 +29,7 @@ class OnlineMusicState private constructor() {
     private var realPlayState: Int = PLAY_STATE_STOP
     private var realPositionMs: Long = 0L
     private var overrideInfo: MusicInfo? = null
+    private var ohuNavigationCover: String? = null
     private var overrideSessionPackage: String? = null
     private var overrideTracksSessionPackage: Boolean = false
     private var displayId: String = DEFAULT_DISPLAY_ID
@@ -226,7 +227,7 @@ class OnlineMusicState private constructor() {
         synchronized(lock) {
             overrideTracksSessionPackage = false
             overrideSessionPackage = null
-            overrideInfo = effectiveInfoLocked()
+            overrideInfo = copy(overrideInfo ?: realInfo)
             effectiveInfo = effectiveInfoLocked()
             state = realPlayState
         }
@@ -662,8 +663,22 @@ class OnlineMusicState private constructor() {
         }
     }
 
+    internal fun setOhuNavigationCover(cover: String?) {
+        synchronized(lock) {
+            if (cover == ohuNavigationCover) return
+            ohuNavigationCover = cover
+            if (overrideInfo == null) {
+                publishMediaInfoAsync(effectiveInfoLocked())
+                publishPlayListAsync()
+            }
+        }
+    }
+
     private fun effectiveInfoLocked(): MusicInfo {
-        return copy(overrideInfo ?: realInfo)
+        overrideInfo?.let { return copy(it) }
+        return copy(realInfo).apply {
+            ohuNavigationCover?.let { musicPic = it }
+        }
     }
 
     private fun normalizeMusicAuthor(artist: String?): String {

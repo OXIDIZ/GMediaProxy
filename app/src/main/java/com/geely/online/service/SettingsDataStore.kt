@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "app_settings")
 
 object AppSettingKeys {
+    val OHU_NAVIGATION_ARTWORK = booleanPreferencesKey("ohu_navigation_artwork")
     val LOGS_ENABLED = booleanPreferencesKey("logs_enabled")
     val DISPLAY_AS_APP_SOURCE_KEY = stringPreferencesKey("display_as_app_source_key")
     val DISPLAY_LIKE_INSTEAD_OF_PREVIOUS = booleanPreferencesKey("display_like_instead_of_previous")
