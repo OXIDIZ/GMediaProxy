@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaMetadata
+import android.media.ToneGenerator
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
@@ -78,13 +79,12 @@ class MediaSessionPipeline private constructor() {
     private var favoriteNotificationRefreshSerial: Int = 0
     private var lastMurglarTrackKey:String? = null
     private var onlineSourceActive = false
-    private var ohuNavigationEnabled = false
+    private var warningSettings = DashboardWarningSettings()
+    private val dashboardWarnings = DashboardWarningQueue()
     private var ohuMediaPublished = false
-    private var lastOhuManeuver: OhuNavigationManeuver? = null
-    private val clearOhuNavigation = Runnable {
-        lastOhuManeuver = null
-        OnlineMusicState.get().setOhuNavigationCover(null)
-    }
+    private var publishedWarning: DashboardWarning? = null
+    private var lastManeuverSound: DashboardWarning? = null
+    private val warningExpiry = Runnable { refreshDashboardWarning() }
 
     private val sourceExitRepauseRunnable = Runnable {
         if (!onlineSourceActive) {
@@ -198,7 +198,7 @@ class MediaSessionPipeline private constructor() {
                 onOnlineSourceExited = {
                     onlineSourceActive = false
                     ohuMediaPublished = false
-                    resetOhuNavigation()
+                    resetDashboardWarnings()
                     pauseAppMediaSessionsForSourceExit("source exit")
                     workerHandler?.removeCallbacks(sourceExitRepauseRunnable)
                     workerHandler?.postDelayed(
@@ -223,8 +223,8 @@ class MediaSessionPipeline private constructor() {
     fun releaseSessionsListener() {
         workerHandler?.post {
             AppLogger.log { "Pipeline: releaseSessionsListener begin" }
-            ohuNavigationEnabled = false
-            resetOhuNavigation()
+            warningSettings = DashboardWarningSettings()
+            resetDashboardWarnings()
             workerHandler?.removeCallbacks(bootPollRunnable)
             workerHandler?.removeCallbacks(sourceExitRepauseRunnable)
             cancelFavoriteConfirmationPolling()
@@ -290,40 +290,82 @@ class MediaSessionPipeline private constructor() {
 
     fun lastKnownSessionPackage(): String = lastMediaSessionPackage
 
-    internal fun setOhuNavigationEnabled(enabled: Boolean) {
+    internal fun applyDashboardWarningSettings(settings: DashboardWarningSettings) {
         workerHandler?.post {
-            ohuNavigationEnabled = enabled
-            if (!enabled) resetOhuNavigation()
+            warningSettings = settings
+            refreshDashboardWarning()
         }
     }
 
-    internal fun onOhuNavigationUpdate(maneuver: OhuNavigationManeuver?) {
+    internal fun onDashboardWarning(source: WarningSource, warning: DashboardWarning?) {
+        workerHandler?.post {
+            if (!audioSourceGate.canPublishOnlineMedia()) return@post
+            dashboardWarnings.update(source, warning, SystemClock.elapsedRealtime())
+            refreshDashboardWarning()
+        }
+    }
+
+    private fun refreshDashboardWarning() {
         val handler = workerHandler ?: return
-        handler.post {
-            val context = appContext ?: return@post
-            if (!ohuNavigationEnabled || maneuver == null || !ohuMediaPublished ||
-                !audioSourceGate.canPublishOnlineMedia()
-            ) {
-                resetOhuNavigation()
-                return@post
-            }
+        val context = appContext ?: return
+        handler.removeCallbacks(warningExpiry)
+        if (!audioSourceGate.canPublishOnlineMedia()) {
+            resetDashboardWarnings()
+            return
+        }
 
-            if (maneuver != lastOhuManeuver) {
-                val cover = OhuNavigationArtwork.save(context, maneuver)
-                OnlineMusicState.get().setOhuNavigationCover(cover)
-                lastOhuManeuver = maneuver.takeIf { cover != null }
-                if (cover != null) {
-                    AppLogger.log { "OHU navigation: published ${maneuver.arrow} at ${maneuver.distanceMeters} m" }
+        val now = SystemClock.elapsedRealtime()
+        dashboardWarnings.prune(now, warningSettings)
+        val warning = dashboardWarnings.current(ohuMediaPublished)
+        val display = warning?.roundedForDisplay()
+        if (display != publishedWarning) {
+            val artwork = display?.let { DashboardWarningArtwork.save(context, it) }
+            val title = warning?.let {
+                it.label.ifBlank {
+                    context.getString(if (it.source == WarningSource.CAMERA) R.string.dashboard_camera
+                        else R.string.dashboard_maneuver)
                 }
+            }.orEmpty()
+            OnlineMusicState.get().setDashboardWarningCover(artwork, title)
+            publishedWarning = display.takeIf { artwork != null }
+            if (publishedWarning != null) {
+                AppLogger.log { "Dashboard warning: published ${warning?.source} at ${warning?.distanceMeters} m" }
+                if (warning != null && warning.source != WarningSource.CAMERA) playManeuverWarning(warning)
             }
-            handler.removeCallbacks(clearOhuNavigation)
-            handler.postDelayed(clearOhuNavigation, OhuNavigationManeuver.TIMEOUT_MS)
+        }
+        if (warning == null) {
+            lastManeuverSound = null
+        }
+        dashboardWarnings.nextExpiry(warningSettings)?.let { deadline ->
+            handler.postDelayed(warningExpiry, (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0))
         }
     }
 
-    private fun resetOhuNavigation() {
-        workerHandler?.removeCallbacks(clearOhuNavigation)
-        clearOhuNavigation.run()
+    private fun playManeuverWarning(warning: DashboardWarning) {
+        val previous = lastManeuverSound
+        lastManeuverSound = warning
+        val sameManeuver = previous != null && previous.identity == warning.identity &&
+            (warning.distanceMeters ?: 0) - (previous.distanceMeters ?: 0) <= 80
+        if (!warningSettings.navigationSound || sameManeuver) return
+        val handler = workerHandler ?: return
+        runCatching {
+            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 65)
+            try {
+                tone.startTone(ToneGenerator.TONE_PROP_BEEP, 160)
+            } finally {
+                handler.postDelayed({ tone.release() }, 200)
+            }
+        }.onFailure { AppLogger.log { "Dashboard warning: sound unavailable ${it.message}" } }
+    }
+
+    private fun resetDashboardWarnings() {
+        workerHandler?.removeCallbacks(warningExpiry)
+        dashboardWarnings.clear()
+        if (publishedWarning != null) {
+            OnlineMusicState.get().setDashboardWarningCover(null)
+        }
+        publishedWarning = null
+        lastManeuverSound = null
     }
 
     fun setFavorite(isFavorite: Boolean) {
@@ -745,7 +787,8 @@ class MediaSessionPipeline private constructor() {
         val isBurstDisplaySession = isBurstSyncPackage(sourcePackageName)
         if (lastMediaSessionPackage != sourcePackageName) {
             ohuMediaPublished = false
-            resetOhuNavigation()
+            dashboardWarnings.update(WarningSource.OHU, null, SystemClock.elapsedRealtime())
+            refreshDashboardWarning()
         }
         lastMediaSessionPackage = sourcePackageName
         if (!isBurstDisplaySession) {
@@ -828,6 +871,7 @@ class MediaSessionPipeline private constructor() {
             forceProgress = isBurstDisplaySession
         )
         ohuMediaPublished = sourcePackageName == "com.geely.headunitrevived"
+        refreshDashboardWarning()
         updateProgressTicker(isPlaying || isBurstDisplaySession)
     }
 
@@ -1324,7 +1368,7 @@ class MediaSessionPipeline private constructor() {
 
     private fun sleepMediaPublication() {
         ohuMediaPublished = false
-        resetOhuNavigation()
+        refreshDashboardWarning()
         workerHandler?.removeCallbacks(progressRunnable)
         resetMetadataSettle()
     }

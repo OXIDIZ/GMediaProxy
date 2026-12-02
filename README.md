@@ -2,15 +2,14 @@
 
 **GMediaProxy** (Git repository `GMediaProxyPub`, application id `com.geely.online.service`) is an Android app for Geely OneOS automotive head units. It acts as a **media proxy**: it captures playback from third-party music apps via **MediaSession**, republishes metadata and controls through Geely's **`IMusicManager` AIDL binder**, and integrates with the car's **Media Center** for audio source switching. The app uses the OEM package name **`com.geely.online.service`** and exposes **`OnlineMusicService`** with action **`com.geely.service.ONLINE_MUSIC`** — the same contract the stock online-music service uses on the head unit.
 
-## Навигация Android Auto на приборке Geely
+## Навигация на приборке Geely Cityray
 
-1. Разрешите GMediaProxy доступ к уведомлениям. Убедитесь, что в источнике **ONLINE** уже видны обложки из [форка OHU для Geely](https://github.com/OXIDIZ/open-headunit).
-2. В GMediaProxy включите **«Навигация Android Auto на приборке»**. Переключатель по умолчанию выключен.
-3. Запустите маршрут через Android Auto. В пределах 500 м до манёвра GMediaProxy показывает стрелку и расстояние вместо обложки. Название трека, его прогресс и кнопки воспроизведения работают через текущую медиасессию OHU.
+1. Разрешите GMediaProxy доступ к уведомлениям. Проверьте, что при активном источнике **ONLINE** обложки появляются на приборке.
+2. Включите **«Манёвры навигатора»**. GMP принимает манёвры из [OHU для Geely](https://github.com/OXIDIZ/open-headunit), уведомлений 2ГИС и событий Яндекс Навигатора, если установленная версия навигатора их отправляет.
+3. Выберите дистанцию предупреждения и задержку скрытия. По умолчанию стрелка появляется в пределах **500 м**, а обложка возвращается через **10 с** без новой подсказки. Короткий сигнал при новом манёвре включается отдельно.
+4. Для HUD Speed или «Стрелки» включите **«Камеры HUD Speed и Стрелки»**. У камеры своя задержка, по умолчанию **5 с**. После камеры GMP возвращает ещё актуальный манёвр или обложку трека.
 
-Обложка возвращается при завершении навигации, при смене источника или спустя 10 секунд без новых данных о ближайшем манёвре. GInputBridge можно оставить для кнопок руля, а AtlasMediaWidget — для обложек радио.
-
-Приёмник использует событие `com.andrerinas.headunitrevived.NAVIGATION_UPDATE` из OHU. Для вывода картинки используется штатный путь GMediaProxy для обложек источника ONLINE.
+Подсказки временно меняют картинку. Название и прогресс играющего трека, а также команды воспроизведения остаются у активной медиасессии. При смене источника предупреждения сбрасываются. Опция вывода из OHU, включённая в версии 1.2.1 OXIDIZ, сохраняется после обновления.
 
 Готовые APK с постоянной подписью OXIDIZ доступны в [релизах форка](https://github.com/OXIDIZ/GMediaProxy/releases). Android устанавливает обновление поверх сборки с той же подписью. Пакеты с подписью оригинального GMP или с отладочной подписью требуют отдельной установки.
 

@@ -2,10 +2,12 @@ package com.geely.online.service
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Environment
@@ -16,8 +18,8 @@ import java.io.File
  * Use the same public Documents storage and JPEG format as music artwork. Keep a separate
  * directory so the media cache's cleanup cannot delete an image the cluster is about to read.
  */
-internal object OhuNavigationArtwork {
-    fun save(context: Context, maneuver: OhuNavigationManeuver): String? {
+internal object DashboardWarningArtwork {
+    fun save(context: Context, warning: DashboardWarning): String? {
         var file: File? = null
         return try {
             val directory = File(
@@ -27,7 +29,7 @@ internal object OhuNavigationArtwork {
             directory.mkdirs()
             val output = File.createTempFile("maneuver-", ".jpg", directory)
             file = output
-            val bitmap = draw(context, maneuver)
+            val bitmap = draw(context, warning)
             try {
                 output.outputStream().use { stream ->
                     check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, stream))
@@ -41,12 +43,12 @@ internal object OhuNavigationArtwork {
             Uri.fromFile(output).toString()
         } catch (e: Exception) {
             file?.delete()
-            AppLogger.log { "OHU navigation: artwork export failed ${e.message}" }
+            AppLogger.log { "Dashboard warning: artwork export failed ${e.message}" }
             null
         }
     }
 
-    private fun draw(context: Context, maneuver: OhuNavigationManeuver): Bitmap {
+    private fun draw(context: Context, warning: DashboardWarning): Bitmap {
         val bitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.rgb(14, 23, 30))
@@ -57,6 +59,35 @@ internal object OhuNavigationArtwork {
             strokeCap = Paint.Cap.ROUND
             style = Paint.Style.STROKE
         }
+        when {
+            warning.maneuver != null -> drawManeuver(canvas, paint, warning.maneuver)
+            warning.camera != null -> drawCamera(context, canvas, paint, warning.camera)
+            warning.image != null -> {
+                val image = warning.image
+                val scale = 136f / maxOf(image.width, image.height)
+                val width = image.width * scale
+                val height = image.height * scale
+                canvas.drawBitmap(image, null, RectF(128f - width / 2, 91f - height / 2,
+                    128f + width / 2, 91f + height / 2), Paint(Paint.FILTER_BITMAP_FLAG))
+            }
+            else -> {
+                // Some navigator builds send the distance without an icon.
+                canvas.drawCircle(128f, 90f, 37f, paint)
+                canvas.drawCircle(128f, 90f, 9f, paint)
+                for ((dx, dy) in listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)) {
+                    canvas.drawLine(128f + 36 * dx, 90f + 36 * dy, 128f + 52 * dx, 90f + 52 * dy, paint)
+                }
+            }
+        }
+        prepareText(paint, 51f)
+        warning.distanceMeters?.let { distance ->
+            val text = context.getString(R.string.ohu_nav_distance, NavigationDistance.rounded(distance))
+            canvas.drawText(text, 128f, 226f, paint)
+        }
+        return bitmap
+    }
+
+    private fun drawManeuver(canvas: Canvas, paint: Paint, maneuver: OhuNavigationManeuver) {
         canvas.save()
         if (maneuver.left) canvas.scale(-1f, 1f, 128f, 0f)
         if (maneuver.arrow == Arrow.ROUNDABOUT) {
@@ -89,10 +120,7 @@ internal object OhuNavigationArtwork {
         }
         canvas.restore()
 
-        paint.style = Paint.Style.FILL
-        paint.textAlign = Paint.Align.CENTER
-        paint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        paint.textSize = 34f
+        prepareText(paint, 34f)
         maneuver.exitNumber?.let { canvas.drawText(it.toString(), 128f, 101f, paint) }
         when (maneuver.arrow) {
             Arrow.DESTINATION -> {
@@ -120,8 +148,45 @@ internal object OhuNavigationArtwork {
             }
             else -> Unit
         }
-        paint.textSize = 53f
-        canvas.drawText(context.getString(R.string.ohu_nav_distance, maneuver.distanceMeters), 128f, 222f, paint)
-        return bitmap
+    }
+
+    private fun drawCamera(context: Context, canvas: Canvas, paint: Paint, camera: CameraWarning) {
+        val image = loadCameraIcon(context, camera.type) ?: loadCameraIcon(context, 0)
+        if (image != null) {
+            try {
+                canvas.drawBitmap(image, null, RectF(64f, 19f, 192f, 147f), Paint(Paint.FILTER_BITMAP_FLAG))
+            } finally {
+                image.recycle()
+            }
+        } else {
+            canvas.drawRoundRect(60f, 46f, 196f, 137f, 14f, 14f, paint)
+            canvas.drawCircle(128f, 91f, 27f, paint)
+        }
+        if (camera.direction == 1 || camera.direction == 3 || camera.direction == 4) {
+            if (camera.direction != 3) {
+                canvas.drawLine(23f, 66f, 39f, 81f, paint)
+                canvas.drawLine(39f, 81f, 23f, 96f, paint)
+            }
+            if (camera.direction != 1) {
+                canvas.drawLine(233f, 66f, 217f, 81f, paint)
+                canvas.drawLine(217f, 81f, 233f, 96f, paint)
+            }
+        }
+        if (camera.speedLimit > 0) {
+            prepareText(paint, 36f)
+            canvas.drawText(camera.speedLimit.toString(), 128f, 181f, paint)
+        }
+    }
+
+    private fun loadCameraIcon(context: Context, type: Int): Bitmap? =
+        runCatching { context.assets.open("dashboard_cameras/cam_type_$type.png").use {
+            BitmapFactory.decodeStream(it)
+        } }.getOrNull()
+
+    private fun prepareText(paint: Paint, size: Float) {
+        paint.style = Paint.Style.FILL
+        paint.textAlign = Paint.Align.CENTER
+        paint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        paint.textSize = size
     }
 }

@@ -13,7 +13,7 @@ class OhuNavigationManeuverTest {
         assertTrue(left.left)
         assertEquals(Arrow.U_TURN, right.arrow)
         assertFalse(right.left)
-        assertEquals(120, left.distanceMeters)
+        assertEquals(123, left.distanceMeters)
         assertEquals(7, OhuNavigationManeuver.from(4, 2, -1, 7)?.distanceMeters)
     }
 
@@ -26,11 +26,11 @@ class OhuNavigationManeuverTest {
     }
 
     @Test
-    fun stopMissingDirectionAndDistantManeuversClearArtwork() {
+    fun stopAndMissingDirectionClearArtwork() {
         assertNull(OhuNavigationManeuver.from(0, 3, -1, -1))
         assertNull(OhuNavigationManeuver.from(0, 3, -1, 100))
         assertNull(OhuNavigationManeuver.from(4, 3, -1, 100))
-        assertNull(OhuNavigationManeuver.from(4, 1, -1, 501))
+        assertEquals(501, OhuNavigationManeuver.from(4, 1, -1, 501)?.distanceMeters)
         assertNull(OhuNavigationManeuver.from(4, 1, -1, -1))
     }
 }

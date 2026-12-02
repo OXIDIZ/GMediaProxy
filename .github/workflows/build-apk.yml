@@ -4,6 +4,11 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish a signed prerelease for this version
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,6 +20,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.apk.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,10 +57,38 @@ jobs:
             name="$name-unsigned"
             cp "${apks[0]}" "dist/$name.apk"
           fi
+          version=$("${ANDROID_HOME}/build-tools/36.0.0/aapt2" dump badging "dist/$name.apk" |
+            sed -n "s/^package:.*versionName='\([0-9.]*\)'.*/\1/p")
+          test -n "$version"
           echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.apk.outputs.name }}
           path: dist/${{ steps.apk.outputs.name }}.apk
           if-no-files-found: error
+
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.publish_release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: GMediaProxy-OHU-Cityray
+
+      - name: Publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          name="GMediaProxy-OHU-Cityray-$VERSION.apk"
+          mv GMediaProxy-OHU-Cityray.apk "$name"
+          gh release create "v$VERSION-oxidiz.1" "$name" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --title "GMediaProxy $VERSION для Geely Cityray" --generate-notes

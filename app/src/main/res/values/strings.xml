@@ -44,7 +44,20 @@ In MacroDroid: Actions -> Send Intent
 When the like button action is set to Send intent, the app sends a broadcast you can receive in another app:<br>
 <strong>Action:</strong> com.salat.gmproxy.LIKE — register a BroadcastReceiver (or catch it in MacroDroid) and react when it is received.<br>
 ]]></string>
-    <string name="ohu_nav_artwork_title">Android Auto directions on the cluster</string>
-    <string name="ohu_nav_artwork_summary">Show the next turn and distance in the artwork area within 500 m. The track cover returns when the hint ends.</string>
     <string name="ohu_nav_distance">%1$d m</string>
+    <string name="ohu_nav_artwork_title">Navigation maneuvers</string>
+    <string name="ohu_nav_artwork_summary">Show Android Auto, 2GIS, and Yandex Navigator maneuvers in the track artwork area.</string>
+    <string name="dashboard_distance_title">Maneuver warning distance</string>
+    <string name="dashboard_distance_summary">How close the turn must be before the arrow appears.</string>
+    <string name="dashboard_maneuver_time_title">Maneuver hide delay</string>
+    <string name="dashboard_maneuver_time_summary">Restore track artwork after this many seconds without a new hint.</string>
+    <string name="dashboard_sound_title">Navigation sound</string>
+    <string name="dashboard_sound_summary">Play a short tone when a new maneuver appears.</string>
+    <string name="dashboard_cameras_title">HUD Speed and Strelka camera alerts</string>
+    <string name="dashboard_cameras_summary">Show camera alerts with distance and the speed limit.</string>
+    <string name="dashboard_camera_time_title">Camera warning hide delay</string>
+    <string name="dashboard_camera_time_summary">Hide the warning after this many seconds without an update.</string>
+    <string name="dashboard_seconds">%1$d s</string>
+    <string name="dashboard_maneuver">Next maneuver</string>
+    <string name="dashboard_camera">Camera</string>
 </resources>

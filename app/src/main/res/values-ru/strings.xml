@@ -42,7 +42,20 @@
 При действии «Отправить интент» при нажатии лайка отправляется broadcast, который можно поймать в другом приложении:<br>
 <strong>Действие:</strong> com.salat.gmproxy.LIKE — зарегистрируйте BroadcastReceiver (или поймайте в MacroDroid) и обработайте его получение.<br>
 ]]></string>
-    <string name="ohu_nav_artwork_title">Навигация Android Auto на приборке</string>
-    <string name="ohu_nav_artwork_summary">Показывает стрелку и расстояние вместо обложки в пределах 500 м до манёвра. После подсказки обложка трека возвращается.</string>
     <string name="ohu_nav_distance">%1$d м</string>
+    <string name="ohu_nav_artwork_title">Манёвры навигатора</string>
+    <string name="ohu_nav_artwork_summary">Показывает ближайшие манёвры Android Auto, 2ГИС и Яндекс Навигатора вместо обложки трека.</string>
+    <string name="dashboard_distance_title">Дистанция предупреждения о манёвре</string>
+    <string name="dashboard_distance_summary">На каком расстоянии до манёвра показать стрелку.</string>
+    <string name="dashboard_maneuver_time_title">Задержка скрытия манёвра</string>
+    <string name="dashboard_maneuver_time_summary">Через сколько секунд без новой подсказки вернуть обложку трека.</string>
+    <string name="dashboard_sound_title">Звук навигации</string>
+    <string name="dashboard_sound_summary">Короткий сигнал при появлении новой подсказки о манёвре.</string>
+    <string name="dashboard_cameras_title">Камеры HUD Speed и Стрелки</string>
+    <string name="dashboard_cameras_summary">Показывает предупреждения о камерах с расстоянием и ограничением скорости.</string>
+    <string name="dashboard_camera_time_title">Задержка скрытия предупреждения о камере</string>
+    <string name="dashboard_camera_time_summary">Через сколько секунд без обновления скрыть предупреждение.</string>
+    <string name="dashboard_seconds">%1$d с</string>
+    <string name="dashboard_maneuver">Следующий манёвр</string>
+    <string name="dashboard_camera">Камера</string>
 </resources>

@@ -29,7 +29,7 @@ class OnlineMusicState private constructor() {
     private var realPlayState: Int = PLAY_STATE_STOP
     private var realPositionMs: Long = 0L
     private var overrideInfo: MusicInfo? = null
-    private var ohuNavigationCover: String? = null
+    private var dashboardWarning: Pair<String, String>? = null
     private var overrideSessionPackage: String? = null
     private var overrideTracksSessionPackage: Boolean = false
     private var displayId: String = DEFAULT_DISPLAY_ID
@@ -390,7 +390,7 @@ class OnlineMusicState private constructor() {
     }
 
     fun pushCurrentMediaInfo() {
-        if (synchronized(lock) { !hasRealDataBeenPublished && overrideInfo == null }) {
+        if (synchronized(lock) { !hasRealDataBeenPublished && overrideInfo == null && dashboardWarning == null }) {
             return
         }
         val info = currentInfo()
@@ -663,10 +663,11 @@ class OnlineMusicState private constructor() {
         }
     }
 
-    internal fun setOhuNavigationCover(cover: String?) {
+    internal fun setDashboardWarningCover(cover: String?, title: String = "") {
         synchronized(lock) {
-            if (cover == ohuNavigationCover) return
-            ohuNavigationCover = cover
+            val update = cover?.let { it to title }
+            if (update == dashboardWarning) return
+            dashboardWarning = update
             if (overrideInfo == null) {
                 publishMediaInfoAsync(effectiveInfoLocked())
                 publishPlayListAsync()
@@ -677,7 +678,13 @@ class OnlineMusicState private constructor() {
     private fun effectiveInfoLocked(): MusicInfo {
         overrideInfo?.let { return copy(it) }
         return copy(realInfo).apply {
-            ohuNavigationCover?.let { musicPic = it }
+            dashboardWarning?.let { (cover, title) ->
+                musicPic = cover
+                if (musicName.isEmpty()) {
+                    musicName = title
+                    id = "dashboard-warning"
+                }
+            }
         }
     }
 

@@ -14,11 +14,9 @@ internal data class OhuNavigationManeuver(
 
     companion object {
         const val ACTION = "com.andrerinas.headunitrevived.NAVIGATION_UPDATE"
-        const val MAX_DISTANCE_METERS = 500
-        const val TIMEOUT_MS = 10_000L
 
         fun from(type: Int, side: Int, turnNumber: Int, distanceMeters: Int): OhuNavigationManeuver? {
-            if (distanceMeters !in 0..MAX_DISTANCE_METERS) return null
+            if (distanceMeters < 0) return null
             val arrow = when (type) {
                 1, 2, 14 -> Arrow.STRAIGHT
                 3 -> Arrow.SLIGHT
@@ -36,7 +34,7 @@ internal data class OhuNavigationManeuver(
             return OhuNavigationManeuver(
                 arrow, side == 1 && arrow in directional,
                 turnNumber.takeIf { arrow == Arrow.ROUNDABOUT && it in 1..99 },
-                if (distanceMeters < 10) distanceMeters else ((distanceMeters + 5) / 10) * 10
+                distanceMeters
             )
         }
 
