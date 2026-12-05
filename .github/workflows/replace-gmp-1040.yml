@@ -1,0 +1,48 @@
+name: Replace GMP release with verified build 1040
+on:
+  push:
+    branches: [temp/publish-gmp-1040]
+    paths: [.github/workflows/replace-gmp-1040.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILT_SHA: b1ca641f7f871ff2aec4ab3281458872766b8916
+      BUILD: '47549364352'
+    steps:
+      - name: Verify and replace the existing release
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh run view "$BUILD" --json headSha,conclusion -q '.headSha + ":" + .conclusion')" = "$BUILT_SHA:success"
+          gh run download "$BUILD" -n GMediaProxy-OHU
+          apk=GMediaProxy-OHU-1.2.1-1040.apk
+          mv GMediaProxy-OHU.apk "$apk"
+          bt=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1 | xargs dirname)
+          "$bt/apksigner" verify --print-certs "$apk" > cert.txt
+          grep -Fiqx 'Signer #1 certificate SHA-256 digest: 2302c8ef9fbbadb9a007fffae2d1366930560ce545288f50fce4768d5145dd66' cert.txt
+          "$bt/aapt2" dump badging "$apk" > badging.txt
+          grep -F "package: name='com.geely.online.service' versionCode='1040' versionName='1.2.1'" badging.txt
+          digest=$(sha256sum "$apk" | cut -d' ' -f1)
+          old=v1.2.1-oxidiz.1039
+          new=v1.2.1-1040
+          id=$(gh api "repos/$GH_REPO/releases/tags/$old" --jq .id)
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .id)" = "$id"
+          previous=$(gh api "repos/$GH_REPO/releases/$id/assets" --jq '.[] | select(.name=="GMediaProxy-OHU-1.2.1.apk") | .id')
+          test -n "$previous"
+          gh release upload "$old" "$apk"
+          gh release download "$old" -p "$apk" -D verify
+          cmp "$apk" "verify/$apk"
+          echo "Три ползунка предупреждений получили более тонкую дорожку в цвет кнопки «Показать API». Точка на конце убрана. Числовые поля одинаковой ширины рассчитаны на четыре цифры, единицы измерения вынесены за рамки. Значения по умолчанию — 500 м, 10 с и 5 с. Версия 1.2.1, код сборки 1040. Поддерживается обновление поверх сборки 1039." > notes.txt
+          echo >> notes.txt
+          echo "SHA-256 APK: `$digest`" >> notes.txt
+          gh api -X PATCH "repos/$GH_REPO/releases/$id" -f tag_name="$new" -f target_commitish="$BUILT_SHA" -f name='GMediaProxy 1.2.1 (1040)' -F body=@notes.txt -f make_latest=true --jq .html_url
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$new" --jq .object.sha)" = "$BUILT_SHA"
+          test "$(gh api "repos/$GH_REPO/releases/tags/$new" --jq .id)" = "$id"
+          gh api -X DELETE "repos/$GH_REPO/releases/assets/$previous"
+          gh api "repos/$GH_REPO/releases/latest" --jq '{tag_name,name,assets:[.assets[]|{name,digest,browser_download_url}]}'
