@@ -1,0 +1,81 @@
+name: Capture GMP 1039 settings
+on:
+  push:
+    branches: [temp/gmp-1039-screenshots]
+    paths: [.github/workflows/capture-settings.yml]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Fetch released APK
+        run: |
+          curl -fLsS https://github.com/OXIDIZ/GMediaProxy/releases/download/v1.2.1-oxidiz.1039/GMediaProxy-OHU-1.2.1.apk -o gmp.apk
+          echo '4cb29fa562bb57c7deafc6d7624ff18a25d128e30f1794b6e4790aa062cc3cd4  gmp.apk' | sha256sum -c
+          cat > capture.py <<'PY'
+          import re
+          import subprocess as sp
+          import time
+          import xml.etree.ElementTree as ET
+          
+          def adb(*args):
+              return sp.check_output(['adb', *args])
+          
+          def screenshot(name):
+              with open('shots/' + name + '.png', 'wb') as f:
+                  f.write(adb('exec-out', 'screencap', '-p'))
+          
+          def nodes():
+              adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml')
+              return ET.fromstring(adb('exec-out', 'cat', '/sdcard/window.xml')).findall('.//node')
+          
+          def center(n):
+              x,y,r,b = map(int,re.findall(r'\d+',n.get('bounds')))
+              return str((x+r)//2), str((y+b)//2)
+          
+          best = 0
+          for i in range(32):
+              ns = nodes()
+              fields = [n for n in ns if n.get('class') == 'android.widget.EditText']
+              if len(fields) > best:
+                  best = len(fields)
+                  screenshot('01-settings')
+              if len(fields) >= 3 or (i >= 28 and fields):
+                  adb('shell','input','tap',*center(fields[0]))
+                  time.sleep(2)
+                  assert 'mInputShown=true' in adb('shell','dumpsys','input_method').decode()
+                  screenshot('02-keyboard')
+                  break
+              if i == 31:
+                  screenshot('diagnostic')
+                  raise RuntimeError([n.get('text') for n in ns])
+              adb('shell','input','swipe','800','725','800','565','450')
+              time.sleep(.4)
+          PY
+          sudo chmod 666 /dev/kvm
+      - name: Install and capture
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb shell wm size 900x1600
+            adb shell wm density 180
+            adb shell settings put system accelerometer_rotation 0
+            adb shell settings put system user_rotation 1
+            adb shell settings put secure show_ime_with_hard_keyboard 1
+            adb install -g gmp.apk
+            adb shell cmd notification allow_listener com.geely.online.service/.MediaSessionNotificationListenerService
+            adb shell cmd locale set-app-locales com.geely.online.service --user 0 ru-RU
+            adb shell monkey -p com.geely.online.service 1
+            sleep 4
+            mkdir -p shots
+            python3 capture.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: GMP-1039-screens
+          path: shots/
