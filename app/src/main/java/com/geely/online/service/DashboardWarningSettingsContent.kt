@@ -160,7 +160,7 @@ private fun WarningValueSetting(
             val sliderColors = SliderDefaults.colors(
                 thumbColor = accent,
                 activeTrackColor = accent,
-                inactiveTrackColor = AppTheme.colors.autoStart,
+                inactiveTrackColor = AppTheme.colors.surfaceMenu,
                 activeTickColor = Color.Transparent,
                 inactiveTickColor = Color.Transparent
             )
