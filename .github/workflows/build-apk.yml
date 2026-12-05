@@ -95,5 +95,5 @@ jobs:
           [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]
           name="GMediaProxy-OHU-$VERSION.apk"
           mv GMediaProxy-OHU.apk "$name"
-          gh release create "v$VERSION-oxidiz.$VERSION_CODE" "$name" --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --prerelease --title "GMediaProxy $VERSION · OXIDIZ ($VERSION_CODE)" --generate-notes
+          gh release create "v$VERSION-$VERSION_CODE" "$name" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --title "GMediaProxy $VERSION ($VERSION_CODE)" --generate-notes

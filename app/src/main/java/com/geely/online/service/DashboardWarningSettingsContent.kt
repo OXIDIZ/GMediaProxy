@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Slider
@@ -114,6 +115,7 @@ internal fun DashboardWarningSettingsContent() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WarningValueSetting(
     modifier: Modifier,
@@ -155,6 +157,13 @@ private fun WarningValueSetting(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val sliderColors = SliderDefaults.colors(
+                thumbColor = accent,
+                activeTrackColor = accent,
+                inactiveTrackColor = AppTheme.colors.autoStart,
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent
+            )
             Slider(
                 value = selected.toFloat(),
                 onValueChange = { position ->
@@ -169,12 +178,16 @@ private fun WarningValueSetting(
                 valueRange = range.min.toFloat()..range.max.toFloat(),
                 steps = range.steps,
                 modifier = Modifier.weight(1f).semantics { contentDescription = "$label, $unitLabel" },
-                colors = SliderDefaults.colors(
-                    thumbColor = accent,
-                    activeTrackColor = accent,
-                    activeTickColor = Color.Transparent,
-                    inactiveTickColor = Color.Transparent
-                )
+                colors = sliderColors,
+                track = { state ->
+                    SliderDefaults.Track(
+                        sliderState = state,
+                        modifier = Modifier.height(8.dp),
+                        colors = sliderColors,
+                        drawStopIndicator = null,
+                        drawTick = { _, _ -> }
+                    )
+                }
             )
             BasicTextField(
                 value = draft,
@@ -184,7 +197,7 @@ private fun WarningValueSetting(
                     }
                 },
                 modifier = Modifier
-                    .width(92.dp)
+                    .width(76.dp)
                     .height(48.dp)
                     .border(1.dp, if (fieldFocused) accent else AppTheme.colors.sliderPassive, RoundedCornerShape(8.dp))
                     .onFocusChanged { state ->
@@ -202,20 +215,20 @@ private fun WarningValueSetting(
                     }
                     .semantics { contentDescription = "$label, $unitLabel" },
                 singleLine = true,
-                textStyle = AppTheme.typography.screenTitle.copy(color = textColor, textAlign = TextAlign.End),
+                textStyle = AppTheme.typography.screenTitle.copy(color = textColor, textAlign = TextAlign.Center),
                 cursorBrush = SolidColor(accent),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 decorationBox = { input ->
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { input() }
-                        Text(unitLabel, style = AppTheme.typography.dialogSubtitle, color = textColor)
-                    }
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { input() }
                 }
+            )
+            Text(
+                unitLabel,
+                modifier = Modifier.width(16.dp),
+                style = AppTheme.typography.dialogSubtitle,
+                color = textColor,
+                textAlign = TextAlign.Center
             )
             OutlinedIconButton(onClick = {
                 fieldFocused = false
