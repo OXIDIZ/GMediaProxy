@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.firebase.crashlytics)
 }
 
-val appVersionCode = 1040
+val appVersionCode = 1041
 val appVersionName = "1.2.1"
 
 android {

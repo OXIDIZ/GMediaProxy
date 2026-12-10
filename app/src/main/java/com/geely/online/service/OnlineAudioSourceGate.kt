@@ -8,15 +8,16 @@ import com.geely.lib.oneosapi.mediacenter.MediaCenterManager
 import com.geely.lib.oneosapi.mediacenter.constant.MediaCenterConstant
 import com.geely.lib.oneosapi.mediacenter.listener.SourceStateListener
 
-class OnlineAudioSourceGate {
+internal class OnlineAudioSourceGate {
     private val lock = Any()
     private var appContext: Context? = null
     private var manager: MediaCenterManager? = null
     private var listener: SourceStateListener? = null
-    private var currentSource: MediaCenterConstant.AudioSource? = null
+    private var sourceState = OnlineSourceState()
+    private val currentSource get() = sourceState.current
     private var handler: Handler? = null
     private var onOnlineSourceChanged: (() -> Unit)? = null
-    private var onOnlineSourceExited: (() -> Unit)? = null
+    private var onOnlineSourceExited: ((OnlineSourceState.Exit) -> Unit)? = null
     private var sourceListenerBound = false
     private var lastLoggedAvailability: SourceAvailability? = null
     private var lastLoggedSource: MediaCenterConstant.AudioSource? = null
@@ -30,7 +31,7 @@ class OnlineAudioSourceGate {
         context: Context?,
         handler: Handler,
         onOnlineSourceChanged: () -> Unit,
-        onOnlineSourceExited: () -> Unit
+        onOnlineSourceExited: (OnlineSourceState.Exit) -> Unit
     ) {
         if (context == null) {
             AppLogger.log { "Gate: start skipped context=null" }
@@ -58,7 +59,7 @@ class OnlineAudioSourceGate {
             appContext = null
             manager = null
             listener = null
-            currentSource = null
+            sourceState = OnlineSourceState()
             handler = null
             onOnlineSourceChanged = null
             onOnlineSourceExited = null
@@ -214,15 +215,7 @@ class OnlineAudioSourceGate {
         }
         if (listener == null) {
             listener = SourceStateListener { source, _ ->
-                val becameOnline = synchronized(lock) {
-                    val wasOnline = currentSource == ONLINE_SOURCE
-                    updateCurrentSourceLocked(source)
-                    !wasOnline && source == ONLINE_SOURCE
-                }
-                if (becameOnline) {
-                    AppLogger.log { "Gate: becameOnline -> post refresh callback" }
-                    this.handler?.post { this.onOnlineSourceChanged?.invoke() }
-                }
+                synchronized(lock) { updateCurrentSourceLocked(source) }
             }
         }
         if (!sourceListenerBound) {
@@ -267,18 +260,33 @@ class OnlineAudioSourceGate {
             return
         }
         AppLogger.log { "Gate: source listener $previousSource -> $source" }
-        if (previousSource == ONLINE_SOURCE) {
+        val exit = sourceState.observe(source)
+        if (previousSource == ONLINE_SOURCE || exit != null) {
             lastOnlineExitMs = SystemClock.elapsedRealtime()
-            handler?.post { onOnlineSourceExited?.invoke() }
         }
-        currentSource = source
+        if (exit != null) {
+            handler?.postDelayed({
+                if (isConfirmedExit(exit)) onOnlineSourceExited?.invoke(exit)
+            }, SOURCE_EXIT_SETTLE_MS)
+        } else if (source == ONLINE_SOURCE) {
+            handler?.post {
+                if (synchronized(lock) { currentSource == ONLINE_SOURCE }) onOnlineSourceChanged?.invoke()
+            }
+        }
     }
 
-    private fun readCurrentSourceLocked(activeManager: MediaCenterManager) {
+    fun isConfirmedExit(exit: OnlineSourceState.Exit): Boolean = synchronized(lock) {
+        if (sourceState.exit !== exit) return false
+        val liveSource = manager?.takeIf { it.isAlive }?.let(::readCurrentSourceLocked)
+        sourceState.confirms(exit, liveSource)
+    }
+
+    private fun readCurrentSourceLocked(activeManager: MediaCenterManager): MediaCenterConstant.AudioSource? {
         val source = runCatching { activeManager.currentAudioSource }
             .onFailure { e -> AppLogger.log { "Gate: currentAudioSource failed ${e.message}" } }
             .getOrNull()
         updateCurrentSourceLocked(source)
+        return source
     }
 
     private fun readCurrentAppSourceLocked(activeManager: MediaCenterManager): MediaCenterConstant.AppSource? {
@@ -326,6 +334,7 @@ class OnlineAudioSourceGate {
             }
         }
 
+        private const val SOURCE_EXIT_SETTLE_MS = 400L
         private const val MANAGER_RETRY_DELAY_MS = 2000L
         private const val ONLINE_REQUEST_MIN_INTERVAL_MS = 1200L
         private const val ONLINE_RESTORE_AFTER_EXIT_BLOCK_MS = 1500L

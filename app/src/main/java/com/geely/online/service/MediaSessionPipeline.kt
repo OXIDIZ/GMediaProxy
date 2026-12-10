@@ -78,19 +78,12 @@ class MediaSessionPipeline private constructor() {
     private var favoriteSettlePending: Boolean = false
     private var favoriteNotificationRefreshSerial: Int = 0
     private var lastMurglarTrackKey:String? = null
-    private var onlineSourceActive = false
     private var warningSettings = DashboardWarningSettings()
     private val dashboardWarnings = DashboardWarningQueue()
     private var ohuMediaPublished = false
     private var publishedWarning: DashboardWarning? = null
     private var lastManeuverSound: DashboardWarning? = null
     private val warningExpiry = Runnable { refreshDashboardWarning() }
-
-    private val sourceExitRepauseRunnable = Runnable {
-        if (!onlineSourceActive) {
-            pauseAppMediaSessionsForSourceExit("source exit verify")
-        }
-    }
 
     private val activeSessionsListener =
         MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
@@ -189,22 +182,19 @@ class MediaSessionPipeline private constructor() {
                 appContext,
                 handler,
                 onOnlineSourceChanged = {
-                    onlineSourceActive = true
-                    workerHandler?.removeCallbacks(sourceExitRepauseRunnable)
                     AppLogger.log { "Pipeline: gate became online -> refreshControllers + refreshMediaInfo" }
                     refreshControllers()
                     refreshMediaInfo(true)
                 },
-                onOnlineSourceExited = {
-                    onlineSourceActive = false
+                onOnlineSourceExited = { exit ->
                     ohuMediaPublished = false
                     resetDashboardWarnings()
-                    pauseAppMediaSessionsForSourceExit("source exit")
-                    workerHandler?.removeCallbacks(sourceExitRepauseRunnable)
-                    workerHandler?.postDelayed(
-                        sourceExitRepauseRunnable,
-                        SOURCE_EXIT_REPAUSE_DELAY_MS
-                    )
+                    pauseAppMediaSessionsForSourceExit("source exit", exit)
+                    handler.postDelayed({
+                        if (audioSourceGate.isConfirmedExit(exit)) {
+                            pauseAppMediaSessionsForSourceExit("source exit verify", exit)
+                        }
+                    }, SOURCE_EXIT_REPAUSE_DELAY_MS)
                 }
             )
             registerSessionsListener()
@@ -226,7 +216,6 @@ class MediaSessionPipeline private constructor() {
             warningSettings = DashboardWarningSettings()
             resetDashboardWarnings()
             workerHandler?.removeCallbacks(bootPollRunnable)
-            workerHandler?.removeCallbacks(sourceExitRepauseRunnable)
             cancelFavoriteConfirmationPolling()
             favoriteNotificationRefreshSerial += 1
             cancelEmptyMediaClear()
@@ -1487,7 +1476,7 @@ class MediaSessionPipeline private constructor() {
         }
     }
 
-    private fun pauseAppMediaSessionsForSourceExit(reason: String) {
+    private fun pauseAppMediaSessionsForSourceExit(reason: String, exit: OnlineSourceState.Exit) {
         refreshControllers()
         val pausedPackages = mutableListOf<String>()
         getActiveControllers()
@@ -1499,7 +1488,10 @@ class MediaSessionPipeline private constructor() {
                 if (!isActivePlaybackState(controller.playbackState?.state)) {
                     return@forEach
                 }
+                // Controller discovery can take long enough for OneOS to return to ONLINE.
+                if (!audioSourceGate.isConfirmedExit(exit)) return@forEach
                 if (!sendControllerMediaButton(controller, KeyEvent.KEYCODE_MEDIA_PAUSE)) {
+                    if (!audioSourceGate.isConfirmedExit(exit)) return@forEach
                     runCatching { controller.transportControls.pause() }
                 }
                 pausedPackages.add(controller.packageName)
