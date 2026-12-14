@@ -305,29 +305,34 @@ class MediaSessionPipeline private constructor() {
 
         val now = SystemClock.elapsedRealtime()
         dashboardWarnings.prune(now, warningSettings)
-        val warning = dashboardWarnings.current(ohuMediaPublished)
-        val display = warning?.roundedForDisplay()
-        if (display != publishedWarning) {
-            val artwork = display?.let { DashboardWarningArtwork.save(context, it) }
-            val title = warning?.let {
-                it.label.ifBlank {
-                    context.getString(if (it.source == WarningSource.CAMERA) R.string.dashboard_camera
-                        else R.string.dashboard_maneuver)
-                }
-            }.orEmpty()
-            OnlineMusicState.get().setDashboardWarningCover(artwork, title)
-            publishedWarning = display.takeIf { artwork != null }
-            if (publishedWarning != null) {
-                AppLogger.log { "Dashboard warning: published ${warning?.source} at ${warning?.distanceMeters} m" }
-                if (warning != null && warning.source != WarningSource.CAMERA) playManeuverWarning(warning)
-            }
-        }
-        if (warning == null) {
-            lastManeuverSound = null
-        }
+        publishDashboardWarning(context, dashboardWarnings.current(ohuMediaPublished))
         dashboardWarnings.nextExpiry(warningSettings)?.let { deadline ->
             handler.postDelayed(warningExpiry, (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0))
         }
+    }
+
+    private fun publishDashboardWarning(context: Context, warning: DashboardWarning?) {
+        if (warning == null) lastManeuverSound = null
+        val display = warning?.roundedForDisplay()
+        if (display == publishedWarning) return
+
+        val artwork = display?.let { DashboardWarningArtwork.save(context, it) }
+        if (artwork == null) {
+            // A failed distance refresh should not flash the album or hide a later retry.
+            if (display != null && display.identity == publishedWarning?.identity &&
+                display.camera == publishedWarning?.camera) return
+            OnlineMusicState.get().setDashboardWarningCover(null)
+            publishedWarning = null
+            return
+        }
+        val title = warning.label.ifBlank {
+            context.getString(if (warning.source == WarningSource.CAMERA) R.string.dashboard_camera
+                else R.string.dashboard_maneuver)
+        }
+        OnlineMusicState.get().setDashboardWarningCover(artwork, title)
+        publishedWarning = display
+        AppLogger.log { "Dashboard warning: published ${warning.source} at ${warning.distanceMeters} m" }
+        if (warning.source != WarningSource.CAMERA) playManeuverWarning(warning)
     }
 
     private fun playManeuverWarning(warning: DashboardWarning) {

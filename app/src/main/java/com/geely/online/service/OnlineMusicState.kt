@@ -107,6 +107,7 @@ class OnlineMusicState private constructor() {
         val fallbackPlayState = if (isPlaying) PLAY_STATE_PLAY else PLAY_STATE_PAUSE
         val newPlayState: Int
         val infoChanged: Boolean
+        val publishMetadata: Boolean
         val stateChanged: Boolean
         val progressChanged: Boolean
         val effectiveInfo: MusicInfo
@@ -127,6 +128,8 @@ class OnlineMusicState private constructor() {
             }
             effectiveInfo = effectiveInfoLocked()
             infoChanged = infoKey(effectiveInfo) != infoKey(oldEffectiveInfo)
+            // Playback ticks can request a full refresh while the same warning is on screen.
+            publishMetadata = infoChanged || (forceMetadata && (dashboardWarning == null || overrideInfo != null))
             stateChanged = newPlayState != oldPlayState
             progressChanged = forceProgress ||
                     infoChanged ||
@@ -134,12 +137,12 @@ class OnlineMusicState private constructor() {
                     effectiveInfo.totalPlayTime != oldEffectiveInfo.totalPlayTime
         }
 
-        if (infoChanged || forceMetadata) {
+        if (publishMetadata) {
             publishMediaInfoAsync(effectiveInfo)
             publishSourceAsync()
             publishPlayListAsync()
         }
-        if (stateChanged || infoChanged || forceMetadata) {
+        if (stateChanged || publishMetadata) {
             publishPlayStateAsync(newPlayState)
         }
         if (progressChanged || stateChanged || infoChanged) {
@@ -440,6 +443,17 @@ class OnlineMusicState private constructor() {
         callbackExecutor.execute { publishMediaInfo(copy, displayId) }
     }
 
+    private fun publishDashboardArtworkAsync(cover: String) {
+        callbackExecutor.execute {
+            val info = synchronized(lock) {
+                // A newer distance, a camera or a display override can supersede a queued frame.
+                if (dashboardWarning?.first != cover || overrideInfo != null) return@execute
+                effectiveInfoLocked()
+            }
+            publishMediaInfo(info, currentDisplayId(), artworkOnly = true)
+        }
+    }
+
     private fun publishPlayStateAsync(state: Int) {
         val displayId = currentDisplayId()
         callbackExecutor.execute { publishPlayState(state, displayId) }
@@ -465,7 +479,7 @@ class OnlineMusicState private constructor() {
         callbackExecutor.execute { publishFavorState(isFavor, id, displayId) }
     }
 
-    private fun publishMediaInfo(info: MusicInfo, displayId: String) {
+    private fun publishMediaInfo(info: MusicInfo, displayId: String, artworkOnly: Boolean = false) {
         val count = infoListeners.beginBroadcast()
         var infoFail = 0
         try {
@@ -485,8 +499,9 @@ class OnlineMusicState private constructor() {
         try {
             for (i in 0 until stateCount) {
                 try {
-                    stateListeners.getBroadcastItem(i).onMediaChange(info, SOURCE, displayId)
-                    stateListeners.getBroadcastItem(i).onMediaDataChanged()
+                    val listener = stateListeners.getBroadcastItem(i)
+                    listener.onMediaChange(info, SOURCE, displayId)
+                    if (!artworkOnly) listener.onMediaDataChanged()
                 } catch (_: RemoteException) {
                     stateFail++
                 }
@@ -666,9 +681,14 @@ class OnlineMusicState private constructor() {
     internal fun setDashboardWarningCover(cover: String?, title: String = "") {
         synchronized(lock) {
             val update = cover?.let { it to title }
-            if (update == dashboardWarning) return
+            val previous = dashboardWarning
+            if (update == previous) return
             dashboardWarning = update
-            if (overrideInfo == null) {
+            if (overrideInfo != null) return
+            // Only the picture changed. Avoid asking OneOS to reload the track and playlist.
+            if (previous != null && cover != null && (realInfo.musicName.isNotEmpty() || previous.second == title)) {
+                publishDashboardArtworkAsync(cover)
+            } else {
                 publishMediaInfoAsync(effectiveInfoLocked())
                 publishPlayListAsync()
             }

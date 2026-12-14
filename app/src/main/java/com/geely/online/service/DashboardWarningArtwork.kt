@@ -6,12 +6,10 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Environment
-import com.geely.online.service.OhuNavigationManeuver.Arrow
 import java.io.File
 
 /**
@@ -19,6 +17,9 @@ import java.io.File
  * directory so the media cache's cleanup cannot delete an image the cluster is about to read.
  */
 internal object DashboardWarningArtwork {
+    private const val SIZE = 512
+    private var dashboardFont: Typeface? = null
+
     fun save(context: Context, warning: DashboardWarning): String? {
         var file: File? = null
         return try {
@@ -27,16 +28,20 @@ internal object DashboardWarningArtwork {
                 ".gmp_ohu_navigation"
             )
             directory.mkdirs()
-            val output = File.createTempFile("maneuver-", ".jpg", directory)
-            file = output
+            val pending = File.createTempFile("maneuver-", ".tmp", directory)
+            file = pending
             val bitmap = draw(context, warning)
             try {
-                output.outputStream().use { stream ->
-                    check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, stream))
+                pending.outputStream().use { stream ->
+                    check(bitmap.compress(Bitmap.CompressFormat.JPEG, 100, stream))
                 }
             } finally {
                 bitmap.recycle()
             }
+            // Give each completed file a fresh URI so cached covers cannot mask distance updates.
+            val output = File(directory, "${pending.nameWithoutExtension}.jpg")
+            check(pending.renameTo(output))
+            file = output
             directory.listFiles { entry -> entry.name.startsWith("maneuver-") && entry != output }
                 ?.sortedByDescending(File::lastModified)
                 ?.drop(15)?.forEach { it.delete() }
@@ -49,8 +54,9 @@ internal object DashboardWarningArtwork {
     }
 
     private fun draw(context: Context, warning: DashboardWarning): Bitmap {
-        val bitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        canvas.scale(SIZE / 256f, SIZE / 256f)
         canvas.drawColor(Color.rgb(14, 23, 30))
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
@@ -60,7 +66,13 @@ internal object DashboardWarningArtwork {
             style = Paint.Style.STROKE
         }
         when {
-            warning.maneuver != null -> drawManeuver(canvas, paint, warning.maneuver)
+            warning.maneuver != null -> {
+                DashboardManeuverIcon.draw(canvas, warning.maneuver)
+                warning.maneuver.exitNumber?.let {
+                    prepareText(context, paint, 39f)
+                    canvas.drawText(it.toString(), 116f, 97f, paint)
+                }
+            }
             warning.camera != null -> drawCamera(context, canvas, paint, warning.camera)
             warning.image != null -> {
                 val image = warning.image
@@ -79,75 +91,15 @@ internal object DashboardWarningArtwork {
                 }
             }
         }
-        prepareText(paint, 51f)
         warning.distanceMeters?.let { distance ->
             val text = context.getString(R.string.ohu_nav_distance, NavigationDistance.rounded(distance))
-            canvas.drawText(text, 128f, 226f, paint)
+            val hasSpeedLimit = (warning.camera?.speedLimit ?: 0) > 0
+            prepareText(context, paint, if (hasSpeedLimit) 51f else 61f)
+            val width = paint.measureText(text)
+            if (width > 220f) paint.textSize *= 220f / width
+            canvas.drawText(text, 128f, if (hasSpeedLimit) 232f else 226f, paint)
         }
         return bitmap
-    }
-
-    private fun drawManeuver(canvas: Canvas, paint: Paint, maneuver: OhuNavigationManeuver) {
-        canvas.save()
-        if (maneuver.left) canvas.scale(-1f, 1f, 128f, 0f)
-        if (maneuver.arrow == Arrow.ROUNDABOUT) {
-            canvas.drawArc(83f, 44f, 173f, 134f, 8f, 299f, false, paint)
-        }
-        val points = when (maneuver.arrow) {
-            Arrow.STRAIGHT -> listOf(128f to 141f, 128f to 36f)
-            Arrow.SLIGHT -> listOf(88f to 141f, 88f to 101f, 161f to 44f)
-            Arrow.TURN -> listOf(82f to 141f, 82f to 69f, 176f to 69f)
-            Arrow.SHARP -> listOf(82f to 141f, 82f to 52f, 175f to 104f)
-            Arrow.U_TURN -> listOf(76f to 141f, 76f to 70f, 96f to 48f, 150f to 48f, 173f to 70f, 173f to 124f)
-            Arrow.EXIT -> listOf(81f to 141f, 81f to 106f, 171f to 44f)
-            Arrow.MERGE -> listOf(82f to 141f, 132f to 91f, 132f to 37f)
-            Arrow.ROUNDABOUT -> listOf(155f to 53f, 176f to 36f)
-            Arrow.DESTINATION, Arrow.FERRY -> emptyList()
-        }
-        if (points.isNotEmpty()) {
-            val path = Path().apply {
-                moveTo(points.first().first, points.first().second)
-                for ((x, y) in points.drop(1)) lineTo(x, y)
-            }
-            val (x, y) = points.last()
-            val (prevX, prevY) = points[points.lastIndex - 1]
-            canvas.drawPath(path, paint)
-            canvas.save()
-            canvas.rotate(Math.toDegrees(kotlin.math.atan2((y - prevY).toDouble(), (x - prevX).toDouble())).toFloat(), x, y)
-            canvas.drawLine(x, y, x - 24f, y - 22f, paint)
-            canvas.drawLine(x, y, x - 24f, y + 22f, paint)
-            canvas.restore()
-        }
-        canvas.restore()
-
-        prepareText(paint, 34f)
-        maneuver.exitNumber?.let { canvas.drawText(it.toString(), 128f, 101f, paint) }
-        when (maneuver.arrow) {
-            Arrow.DESTINATION -> {
-                canvas.drawRect(92f, 45f, 103f, 145f, paint)
-                for (row in 0..2) {
-                    for (column in 0..3) {
-                        if ((row + column) % 2 == 0) {
-                            val x = 103f + column * 17f
-                            val y = 45f + row * 17f
-                            canvas.drawRect(x, y, x + 17f, y + 17f, paint)
-                        }
-                    }
-                }
-            }
-            Arrow.FERRY -> {
-                canvas.drawRect(118f, 57f, 138f, 75f, paint)
-                canvas.drawRect(93f, 75f, 163f, 100f, paint)
-                canvas.drawPath(Path().apply {
-                    moveTo(75f, 101f)
-                    lineTo(181f, 101f)
-                    lineTo(160f, 135f)
-                    lineTo(96f, 135f)
-                    close()
-                }, paint)
-            }
-            else -> Unit
-        }
     }
 
     private fun drawCamera(context: Context, canvas: Canvas, paint: Paint, camera: CameraWarning) {
@@ -173,7 +125,7 @@ internal object DashboardWarningArtwork {
             }
         }
         if (camera.speedLimit > 0) {
-            prepareText(paint, 36f)
+            prepareText(context, paint, 36f)
             canvas.drawText(camera.speedLimit.toString(), 128f, 181f, paint)
         }
     }
@@ -183,10 +135,33 @@ internal object DashboardWarningArtwork {
             BitmapFactory.decodeStream(it)
         } }.getOrNull()
 
-    private fun prepareText(paint: Paint, size: Float) {
+    private fun prepareText(context: Context, paint: Paint, size: Float) {
         paint.style = Paint.Style.FILL
         paint.textAlign = Paint.Align.CENTER
-        paint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        paint.typeface = dashboardFont ?: loadDashboardFont(context).also { dashboardFont = it }
+        paint.fontFeatureSettings = "'tnum'"
         paint.textSize = size
+    }
+
+    private fun loadDashboardFont(context: Context): Typeface {
+        val filenames = listOf("AdelleSans-Regular.ttf", "AdelleSans-Regular.otf")
+        for (name in filenames) {
+            val path = "fonts/$name"
+            runCatching { Typeface.createFromAsset(context.assets, path) }.getOrNull()?.let { return it }
+        }
+        for (directory in listOf("/system/fonts", "/product/fonts", "/vendor/fonts", "/system_ext/fonts")) {
+            for (name in filenames) {
+                val file = File(directory, name)
+                if (file.canRead()) {
+                    runCatching { Typeface.createFromFile(file) }.getOrNull()?.let { return it }
+                }
+            }
+        }
+        for (family in listOf("AdelleSans-Regular", "AdelleSans", "adelle-sans")) {
+            val font = Typeface.create(family, Typeface.NORMAL)
+            if (font != Typeface.DEFAULT) return font
+        }
+        AppLogger.log { "Dashboard warning: AdelleSans-Regular unavailable, using system font" }
+        return Typeface.DEFAULT
     }
 }
