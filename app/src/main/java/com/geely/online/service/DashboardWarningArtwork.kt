@@ -82,6 +82,15 @@ internal object DashboardWarningArtwork {
         val limit = warning.camera?.speedLimit?.takeIf { it > 0 }?.toString()
         val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
         prepareText(context, labelPaint, LABEL_SIZE)
+        // Use fixed digit bounds so 10 → 5 m, hidden units and missing rows never move the sign.
+        val bounds = Rect()
+        labelPaint.getTextBounds("90", 0, 2, bounds)
+        val limitBottom = LIMIT_BASELINE + bounds.bottom
+        labelPaint.getTextBounds("120", 0, 3, bounds)
+        val distanceTop = DISTANCE_BASELINE + bounds.top
+        val cameraCenter = (limitBottom + distanceTop) / 2f
+        val signBottom = cameraCenter + 64f * CAMERA_SCALE
+
         // Fit both rows together. The upper row has less room due to the badge.
         val widthRatio = maxOf(
             labelPaint.measureText(distance.orEmpty()) / 220f,
@@ -90,17 +99,6 @@ internal object DashboardWarningArtwork {
         if (widthRatio > 1f) labelPaint.textSize /= widthRatio
         if (limit != null) canvas.drawText(limit, 128f, LIMIT_BASELINE, labelPaint)
         if (distance != null) canvas.drawText(distance, 128f, DISTANCE_BASELINE, labelPaint)
-
-        // Reserve both rows even if the warning omits one or both values.
-        val bounds = Rect()
-        val upper = limit ?: "90"
-        val lower = distance ?: context.getString(R.string.ohu_nav_distance, 120)
-        labelPaint.getTextBounds(upper, 0, upper.length, bounds)
-        val limitBottom = LIMIT_BASELINE + bounds.bottom
-        labelPaint.getTextBounds(lower, 0, lower.length, bounds)
-        val distanceTop = DISTANCE_BASELINE + bounds.top
-        val cameraCenter = (limitBottom + distanceTop) / 2f
-        val signBottom = cameraCenter + 64f * CAMERA_SCALE
 
         canvas.save()
         if (warning.camera != null) {
