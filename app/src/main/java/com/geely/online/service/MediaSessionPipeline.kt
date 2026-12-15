@@ -81,6 +81,7 @@ class MediaSessionPipeline private constructor() {
     private var warningSettings = DashboardWarningSettings()
     private val dashboardWarnings = DashboardWarningQueue()
     private var ohuMediaPublished = false
+    private var publishedShowMeters = true
     private var publishedWarning: DashboardWarning? = null
     private var lastManeuverSound: DashboardWarning? = null
     private val warningExpiry = Runnable { refreshDashboardWarning() }
@@ -314,9 +315,10 @@ class MediaSessionPipeline private constructor() {
     private fun publishDashboardWarning(context: Context, warning: DashboardWarning?) {
         if (warning == null) lastManeuverSound = null
         val display = warning?.roundedForDisplay()
-        if (display == publishedWarning) return
+        val showMeters = warningSettings.showMeters
+        if (display == publishedWarning && (display?.distanceMeters == null || publishedShowMeters == showMeters)) return
 
-        val artwork = display?.let { DashboardWarningArtwork.save(context, it) }
+        val artwork = display?.let { DashboardWarningArtwork.save(context, it, showMeters) }
         if (artwork == null) {
             // A failed distance refresh should not flash the album or hide a later retry.
             if (display != null && display.identity == publishedWarning?.identity &&
@@ -330,6 +332,7 @@ class MediaSessionPipeline private constructor() {
                 else R.string.dashboard_maneuver)
         }
         OnlineMusicState.get().setDashboardWarningCover(artwork, title)
+        publishedShowMeters = showMeters
         publishedWarning = display
         AppLogger.log { "Dashboard warning: published ${warning.source} at ${warning.distanceMeters} m" }
         if (warning.source != WarningSource.CAMERA) playManeuverWarning(warning)

@@ -16,6 +16,13 @@ class DashboardWarningTest {
     )
 
     @Test
+    fun meterUnitDefaultsToVisibleAndCanBeHidden() {
+        assertTrue(DashboardWarningSettings.from(preferencesOf()).showMeters)
+        val hidden = preferencesOf(AppSettingKeys.DASHBOARD_SHOW_METERS to false)
+        assertEquals(false, DashboardWarningSettings.from(hidden).showMeters)
+    }
+
+    @Test
     fun chosenDistanceAndTimeoutApplyToManeuvers() {
         val queue = DashboardWarningQueue()
         queue.update(WarningSource.OHU, ohu, 1000)

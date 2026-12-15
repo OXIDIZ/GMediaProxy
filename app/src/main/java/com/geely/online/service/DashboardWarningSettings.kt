@@ -22,6 +22,7 @@ internal data class DashboardWarningSettings(
     val navigationSound: Boolean = false,
     val camerasEnabled: Boolean = false,
     val cameraSeconds: Int = DEFAULT_CAMERA_SECONDS,
+    val showMeters: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_DISTANCE_METERS = 500
@@ -36,6 +37,7 @@ internal data class DashboardWarningSettings(
             distanceMeters = distanceRange.read(prefs[AppSettingKeys.NAVIGATION_WARNING_DISTANCE], DEFAULT_DISTANCE_METERS),
             maneuverSeconds = timeRange.read(prefs[AppSettingKeys.NAVIGATION_WARNING_SECONDS], DEFAULT_MANEUVER_SECONDS),
             navigationSound = prefs[AppSettingKeys.NAVIGATION_WARNING_SOUND] ?: false,
+            showMeters = prefs[AppSettingKeys.DASHBOARD_SHOW_METERS] ?: true,
             camerasEnabled = prefs[AppSettingKeys.CAMERA_WARNINGS] ?: false,
             cameraSeconds = timeRange.read(prefs[AppSettingKeys.CAMERA_WARNING_SECONDS], DEFAULT_CAMERA_SECONDS),
         )

@@ -57,6 +57,8 @@
     <string name="dashboard_camera_time_summary">Через сколько секунд без обновления скрыть предупреждение.</string>
     <string name="dashboard_maneuver">Следующий манёвр</string>
     <string name="dashboard_camera">Камера</string>
+    <string name="dashboard_show_meters_title">Показывать «м» после дистанции</string>
+    <string name="dashboard_show_meters_summary">На панелях манёвров и предупреждений будет «120 м» вместо «120».</string>
     <string name="dashboard_meter_unit">м</string>
     <string name="dashboard_second_unit">с</string>
     <string name="dashboard_reset_value">Сбросить «%1$s» до %2$d %3$s</string>

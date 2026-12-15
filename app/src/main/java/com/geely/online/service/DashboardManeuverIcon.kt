@@ -20,6 +20,15 @@ internal object DashboardManeuverIcon {
         close()
     }
 
+    // Lowest visible point on the design grid, including round stroke caps.
+    fun bottom(arrow: Arrow): Float = when (arrow) {
+        Arrow.ROUNDABOUT -> 146f + 9f
+        Arrow.DESTINATION -> 145f + 7f
+        Arrow.FERRY -> 138f
+        Arrow.U_TURN -> 152.5f // Rounded tip of the downward arrowhead.
+        Arrow.STRAIGHT, Arrow.SLIGHT, Arrow.TURN, Arrow.SHARP, Arrow.EXIT, Arrow.MERGE -> 139f + 12f
+    }
+
     fun draw(canvas: Canvas, maneuver: OhuNavigationManeuver) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE

@@ -44,6 +44,7 @@ In MacroDroid: Actions -> Send Intent
 When the like button action is set to Send intent, the app sends a broadcast you can receive in another app:<br>
 <strong>Action:</strong> com.salat.gmproxy.LIKE — register a BroadcastReceiver (or catch it in MacroDroid) and react when it is received.<br>
 ]]></string>
+    <string name="ohu_nav_distance_number" translatable="false">%1$d</string>
     <string name="ohu_nav_distance">%1$d m</string>
     <string name="ohu_nav_artwork_title">Navigation maneuvers</string>
     <string name="ohu_nav_artwork_summary">Show Android Auto, 2GIS, and Yandex Navigator maneuvers in the track artwork area.</string>
@@ -59,6 +60,8 @@ When the like button action is set to Send intent, the app sends a broadcast you
     <string name="dashboard_camera_time_summary">Hide the warning after this many seconds without an update.</string>
     <string name="dashboard_maneuver">Next maneuver</string>
     <string name="dashboard_camera">Camera</string>
+    <string name="dashboard_show_meters_title">Show “m” after the distance</string>
+    <string name="dashboard_show_meters_summary">Show “120 m” instead of “120” on maneuver and warning panels.</string>
     <string name="dashboard_meter_unit">m</string>
     <string name="dashboard_second_unit">s</string>
     <string name="dashboard_reset_value">Reset %1$s to %2$d %3$s</string>

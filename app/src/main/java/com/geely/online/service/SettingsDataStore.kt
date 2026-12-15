@@ -14,6 +14,7 @@ object AppSettingKeys {
     val NAVIGATION_WARNING_DISTANCE = intPreferencesKey("navigation_hud_distance_meters")
     val NAVIGATION_WARNING_SECONDS = intPreferencesKey("navigation_hud_timeout_seconds")
     val NAVIGATION_WARNING_SOUND = booleanPreferencesKey("navigation_hud_sound_enabled")
+    val DASHBOARD_SHOW_METERS = booleanPreferencesKey("dashboard_show_meters")
     val CAMERA_WARNINGS = booleanPreferencesKey("camera_hud_enabled")
     val CAMERA_WARNING_SECONDS = intPreferencesKey("camera_hud_timeout_seconds")
     // This key is shared by OHU and native maneuvers to preserve the installed user's choice.

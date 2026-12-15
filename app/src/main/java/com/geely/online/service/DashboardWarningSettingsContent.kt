@@ -113,6 +113,15 @@ internal fun DashboardWarningSettingsContent() {
             update(AppSettingKeys.CAMERA_WARNING_SECONDS, it)
         }
     }
+
+    RenderSwitcher(
+        modifier = row,
+        title = stringResource(R.string.dashboard_show_meters_title),
+        subtitle = stringResource(R.string.dashboard_show_meters_summary),
+        value = settings.showMeters,
+        groupDivider = false,
+        onChange = { update(AppSettingKeys.DASHBOARD_SHOW_METERS, it) }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
